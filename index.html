@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>تویتورا | Twitora</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">🐦 تویتورا</a>
+    <div class="top-actions"><button id="themeBtn" class="icon-btn" aria-label="تغییر پوسته">☀️</button><button id="logoutBtn" class="ghost hidden">خروج</button></div>
+  </header>
+  <main class="layout">
+    <aside class="side card">
+      <div class="logo">🐦</div><h2>تویتورا</h2><p class="muted">صدای کوتاه، ارتباط بزرگ.</p>
+      <div id="profileBox" class="profile-box muted">برای شروع وارد شو.</div>
+      <div class="side-note">نسخه آغازین شبکه اجتماعی تویتورا</div>
+    </aside>
+    <section class="main">
+      <section id="auth" class="card auth">
+        <h1>به تویتورا خوش اومدی 👋</h1>
+        <p class="muted">با نام و نام کاربری وارد شو یا حساب تازه بساز.</p>
+        <div class="tabs"><button class="tab active" data-tab="login">ورود</button><button class="tab" data-tab="register">ثبت‌نام</button></div>
+        <form id="authForm">
+          <label>نام و نام خانوادگی<input id="name" maxlength="40" placeholder="مثلاً عرفان حسینی" required></label>
+          <label>نام کاربری<input id="username" maxlength="20" placeholder="مثلاً erfan_01" required dir="ltr"></label>
+          <p class="hint">نام کاربری فقط با حروف انگلیسی، عدد و _ (حداقل ۳ کاراکتر).</p>
+          <button class="primary" type="submit" id="authSubmit">ورود به تویتورا</button>
+          <p id="authError" class="error"></p>
+        </form>
+        <p class="warning">نکته امنیتی: چون رمز عبور نداریم، هر کسی که نام و نام کاربری دقیق یک حساب را بداند ممکن است وارد آن شود. برای حساب واقعی و عمومی، بعداً باید روش تأیید هویت اضافه کنیم.</p>
+      </section>
+      <section id="composer" class="card hidden">
+        <h2>چی تو ذهنته؟</h2>
+        <form id="postForm"><textarea id="postBody" maxlength="280" placeholder="یه چیزی بنویس..." required></textarea><div class="compose-foot"><span id="counter" class="muted">۰ / ۲۸۰</span><button class="primary" type="submit">انتشار توییت</button></div></form>
+      </section>
+      <section class="feed-head"><h2>آخرین توییت‌ها</h2><button id="refreshBtn" class="ghost">↻ تازه‌سازی</button></section>
+      <section id="feed"><div class="card empty">در حال بارگذاری...</div></section>
+    </section>
+    <aside class="right card"><h3>درباره تویتورا</h3><p class="muted">اینجا می‌تونی کوتاه بنویسی، دیگران رو دنبال کنی و به نوشته‌ها واکنش نشون بدی.</p><div class="tag">#تویتورا</div><div class="tag">#گفتگو</div></aside>
+  </main>
+  <footer>ساخته‌شده با 💙 برای تویتورا</footer>
+  <script src="/app.js"></script>
+</body></html>
