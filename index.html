@@ -1,45 +1,94 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#111827">
-  <title>تویتورا | Twitora</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>تویتورا</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="/">🐦 تویتورا</a>
-    <div class="top-actions"><button id="themeBtn" class="icon-btn" aria-label="تغییر پوسته">☀️</button><button id="logoutBtn" class="ghost hidden">خروج</button></div>
-  </header>
-  <main class="layout">
-    <aside class="side card">
-      <div class="logo">🐦</div><h2>تویتورا</h2><p class="muted">صدای کوتاه، ارتباط بزرگ.</p>
-      <div id="profileBox" class="profile-box muted">برای شروع وارد شو.</div>
-      <div class="side-note">نسخه آغازین شبکه اجتماعی تویتورا</div>
+  <div class="layout">
+    <aside class="left-sidebar">
+      <a class="brand" href="#" data-view="home"><span class="brand-mark">t</span><span>تویتورا</span></a>
+      <nav class="main-nav">
+        <button class="nav-item active" data-view="home"><span>⌂</span> خانه</button>
+        <button class="nav-item" data-view="search"><span>⌕</span> جست‌وجو</button>
+        <button class="nav-item" data-view="notifications"><span>♧</span> اعلان‌ها</button>
+        <button class="nav-item" data-view="messages"><span>✉</span> پیام‌ها</button>
+        <button class="nav-item" data-view="bookmarks"><span>▣</span> نشانک‌ها</button>
+        <button class="nav-item" data-view="profile"><span>◉</span> پروفایل</button>
+      </nav>
+      <button class="primary-btn side-compose" id="sideCompose">توییت</button>
+      <div class="side-bottom">
+        <button class="nav-item" id="themeBtn"><span>◐</span> تغییر پوسته</button>
+        <div class="account-chip" id="accountChip"><div class="avatar">؟</div><div><b>مهمان</b><small>برای توییت آماده‌ای؟</small></div></div>
+      </div>
     </aside>
-    <section class="main">
-      <section id="auth" class="card auth">
-        <h1>به تویتورا خوش اومدی 👋</h1>
-        <p class="muted">با نام و نام کاربری وارد شو یا حساب تازه بساز.</p>
-        <div class="tabs"><button class="tab active" data-tab="login">ورود</button><button class="tab" data-tab="register">ثبت‌نام</button></div>
-        <form id="authForm">
-          <label>نام و نام خانوادگی<input id="name" maxlength="40" placeholder="مثلاً عرفان حسینی" required></label>
-          <label>نام کاربری<input id="username" maxlength="20" placeholder="مثلاً erfan_01" required dir="ltr"></label>
-          <p class="hint">نام کاربری فقط با حروف انگلیسی، عدد و _ (حداقل ۳ کاراکتر).</p>
-          <button class="primary" type="submit" id="authSubmit">ورود به تویتورا</button>
-          <p id="authError" class="error"></p>
+
+    <main class="main-column">
+      <header class="mobile-header">
+        <span class="brand-mark">t</span><b>تویتورا</b>
+        <button id="mobileTheme" class="icon-btn" aria-label="تغییر پوسته">◐</button>
+      </header>
+      <section class="view-head">
+        <h1 id="viewTitle">خانه</h1>
+        <div class="feed-tabs" id="feedTabs">
+          <button class="tab active" data-feed="for-you">برای شما</button>
+          <button class="tab" data-feed="following">دنبال‌شده‌ها</button>
+        </div>
+      </section>
+
+      <section class="composer card" id="composer">
+        <div class="avatar" id="composerAvatar">؟</div>
+        <form id="postForm" class="composer-form">
+          <textarea id="postBody" maxlength="280" placeholder="چه خبر؟" rows="3"></textarea>
+          <div class="composer-tools">
+            <label class="image-url-label">◎ <input id="imageUrl" type="url" placeholder="لینک تصویر (اختیاری)"></label>
+            <span id="counter">۰ / ۲۸۰</span>
+            <button class="primary-btn" type="submit">توییت</button>
+          </div>
         </form>
-        <p class="warning">نکته امنیتی: چون رمز عبور نداریم، هر کسی که نام و نام کاربری دقیق یک حساب را بداند ممکن است وارد آن شود. برای حساب واقعی و عمومی، بعداً باید روش تأیید هویت اضافه کنیم.</p>
       </section>
-      <section id="composer" class="card hidden">
-        <h2>چی تو ذهنته؟</h2>
-        <form id="postForm"><textarea id="postBody" maxlength="280" placeholder="یه چیزی بنویس..." required></textarea><div class="compose-foot"><span id="counter" class="muted">۰ / ۲۸۰</span><button class="primary" type="submit">انتشار توییت</button></div></form>
+
+      <section id="searchBox" class="search-box hidden">
+        <input id="searchInput" type="search" placeholder="جست‌وجوی کاربران و توییت‌ها">
+        <button class="primary-btn" id="searchBtn">جست‌وجو</button>
       </section>
-      <section class="feed-head"><h2>آخرین توییت‌ها</h2><button id="refreshBtn" class="ghost">↻ تازه‌سازی</button></section>
-      <section id="feed"><div class="card empty">در حال بارگذاری...</div></section>
-    </section>
-    <aside class="right card"><h3>درباره تویتورا</h3><p class="muted">اینجا می‌تونی کوتاه بنویسی، دیگران رو دنبال کنی و به نوشته‌ها واکنش نشون بدی.</p><div class="tag">#تویتورا</div><div class="tag">#گفتگو</div></aside>
-  </main>
-  <footer>ساخته‌شده با 💙 برای تویتورا</footer>
-  <script src="/app.js"></script>
-</body></html>
+      <section id="feed" class="feed" aria-live="polite"></section>
+      <section id="profilePanel" class="hidden"></section>
+      <section id="adminPanel" class="hidden"></section>
+    </main>
+
+    <aside class="right-sidebar">
+      <div class="search-box compact"><span>⌕</span><input id="quickSearch" placeholder="جست‌وجو در تویتورا"></div>
+      <section class="side-card">
+        <h2>پیشنهاد تویتورا</h2>
+        <p class="muted">به‌زودی کاربران پیشنهادی اینجا نمایش داده می‌شوند.</p>
+      </section>
+      <section class="side-card promo-card">
+        <div class="promo-label">پیشنهاد ما</div>
+        <h2>به جمع اسکرول بپیوند!</h2>
+        <p>گپ دوستانه، سرگرمی و مطالب جذاب در ایتا</p>
+        <a href="https://eitaa.com/scrool" target="_blank" rel="noopener">ورود به کانال اسکرول ←</a>
+        <a href="https://eitaa.com/joinchat/3443589996C9edc1b94dd" target="_blank" rel="noopener">ورود به گپ اسکرول ←</a>
+      </section>
+      <div class="footer-note">© تویتورا · یک شبکه اجتماعی مستقل<br><button class="action" id="adminOpen">ورود مدیریت</button></div>
+    </aside>
+  </div>
+
+  <nav class="mobile-nav">
+    <button data-view="home">⌂</button><button data-view="search">⌕</button>
+    <button data-view="notifications">♧</button><button data-view="bookmarks">▣</button>
+    <button data-view="profile">◉</button>
+  </nav>
+
+  <div class="modal-backdrop hidden" id="modal">
+    <div class="modal card">
+      <button class="modal-close" id="modalClose">×</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

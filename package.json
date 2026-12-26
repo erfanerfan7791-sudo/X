@@ -1,13 +1,15 @@
 {
   "name": "twitora",
   "version": "1.0.0",
-  "private": true,
-  "description": "A lightweight Persian microblogging starter",
+  "description": "Twitora - a social feed inspired by X",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "dev": "node server.js" },
+  "scripts": {
+    "start": "node server.js"
+  },
   "engines": { "node": ">=20" },
   "dependencies": {
-    "better-sqlite3": "^11.8.1",
+    "better-sqlite3": "^11.10.0",
+    "connect-sqlite3": "^0.9.15",
     "express": "^4.21.2",
     "express-session": "^1.18.1",
     "helmet": "^8.0.0"

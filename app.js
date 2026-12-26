@@ -1,697 +1,117 @@
-let mode = "login";
-let me = null;
-let isAdmin = false;
-
+let me = null, currentView = "home", feedMode = "for-you", adminMode = false;
 const $ = id => document.getElementById(id);
-
-async function api(url, options = {}) {
-  const res = await fetch(url, {
-    credentials: "same-origin",
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {})
-    },
-    ...options
-  });
-
-  const data = await res.json().catch(() => ({}));
-
-  if (!res.ok) {
-    throw new Error(data.error || "خطایی رخ داد.");
-  }
-
+async function api(url, options={}) {
+  const res = await fetch(url, {credentials:"same-origin", headers:{"Content-Type":"application/json", ...(options.headers||{})}, ...options});
+  const data = await res.json().catch(()=>({}));
+  if (!res.ok) throw new Error(data.error || "خطایی رخ داد.");
   return data;
 }
-
-function setMode(next) {
-  mode = next;
-
-  document.querySelectorAll(".tab").forEach(b =>
-    b.classList.toggle("active", b.dataset.tab === mode)
-  );
-
-  $("authSubmit").textContent =
-    mode === "login" ? "ورود به تویتورا" : "ساخت حساب";
-
-  $("authError").textContent = "";
+const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function showModal(html){$("modalContent").innerHTML=html;$("modal").classList.remove("hidden");}
+function closeModal(){$("modal").classList.add("hidden");$("modalContent").innerHTML="";}
+$("modalClose").onclick=closeModal;
+$("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeModal();});
+function renderAccount(){
+  $("accountChip").innerHTML=me?`<div class="avatar">${esc(me.name.slice(0,1))}</div><div><b>${esc(me.name)}</b><small>@${esc(me.username)}</small></div>`:`<div class="avatar">؟</div><div><b>مهمان</b><small>برای توییت آماده‌ای؟</small></div>`;
+  $("composerAvatar").textContent=me?me.name.slice(0,1):"؟";
 }
-
-document.querySelectorAll(".tab").forEach(b =>
-  b.addEventListener("click", () => setMode(b.dataset.tab))
-);
-
-// ورود و ثبت‌نام
-$("authForm").addEventListener("submit", async e => {
-  e.preventDefault();
-  $("authError").textContent = "";
-
-  try {
-    const data = await api(
-      mode === "login" ? "/api/login" : "/api/register",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          name: $("name").value,
-          username: $("username").value
-        })
-      }
-    );
-
-    me = data.user;
-    renderAuth();
-    await loadFeed();
-  } catch (err) {
-    $("authError").textContent = err.message;
-  }
-});
-
-function renderAuth() {
-  $("auth").classList.toggle("hidden", !!me);
-  $("composer").classList.toggle("hidden", !me);
-  $("logoutBtn").classList.toggle("hidden", !me);
-
-  $("profileBox").textContent = me
-    ? `${me.name} · @${me.username}`
-    : "برای شروع وارد شو.";
-
-  updateAdminButton();
+function askIdentity(body,imageUrl){
+  showModal(`<h2>به تویتورا خوش اومدی!</h2><p class="muted">برای اولین توییت، نام و نام کاربری‌ات رو انتخاب کن.</p>
+    <form id="identityForm"><input class="field" name="name" maxlength="40" placeholder="نام نمایشی" required>
+    <input class="field" name="username" maxlength="20" placeholder="نام کاربری انگلیسی (بدون @)" required>
+    <p class="muted">نام کاربری باید یکتا و شامل حروف انگلیسی، عدد یا _ باشد.</p><div class="error" id="identityError"></div><button class="primary-btn">ساخت هویت و انتشار توییت</button></form>`);
+  $("identityForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{const d=await api("/api/first-post",{method:"POST",body:JSON.stringify({name:f.get("name"),username:f.get("username"),body,imageUrl})});me=d.user;closeModal();renderAccount();$("postBody").value="";$("imageUrl").value="";await loadFeed();}catch(err){$("identityError").textContent=err.message;}};
 }
-
-$("logoutBtn").onclick = async () => {
-  try {
-    await api("/api/logout", { method: "POST" });
-    me = null;
-    renderAuth();
-    await loadFeed();
-  } catch (err) {
-    alert(err.message);
-  }
-};
-
-// شمارنده متن
-$("postBody").addEventListener("input", () => {
-  $("counter").textContent =
-    `${$("postBody").value.length} / ۲۸۰`;
-});
-
-// انتشار توییت
-$("postForm").addEventListener("submit", async e => {
-  e.preventDefault();
-
-  try {
-    await api("/api/posts", {
-      method: "POST",
-      body: JSON.stringify({
-        body: $("postBody").value
-      })
-    });
-
-    $("postBody").value = "";
-    $("counter").textContent = "۰ / ۲۸۰";
-
-    await loadFeed();
-  } catch (err) {
-    alert(err.message);
-  }
-});
-
-// امن‌سازی متن HTML
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[c]);
+$("postBody").addEventListener("input",()=>$("counter").textContent=`${$("postBody").value.length} / ۲۸۰`);
+$("postForm").onsubmit=async e=>{e.preventDefault();const body=$("postBody").value.trim(),imageUrl=$("imageUrl").value.trim();if(!body&&!imageUrl)return;if(!me){askIdentity(body,imageUrl);return;}try{await api("/api/posts",{method:"POST",body:JSON.stringify({body,imageUrl})});$("postBody").value="";$("imageUrl").value="";$("counter").textContent="۰ / ۲۸۰";await loadFeed();}catch(err){alert(err.message);}};
+$("sideCompose").onclick=()=>$("postBody").focus();
+function postHTML(p){
+ const own=me&&me.id===p.user_id;
+ const img=p.image_url?`<img class="post-image" src="${esc(p.image_url)}" alt="تصویر توییت" loading="lazy" onerror="this.remove()">`:"";
+ return `<article class="post card" id="post-${p.id}"><div class="avatar">${esc((p.name||"?").slice(0,1))}</div><div class="post-content">
+ <div class="post-head"><strong>${esc(p.name)}</strong><span class="username">@${esc(p.username)}</span><span class="date">· ${new Date(p.created_at+"Z").toLocaleString("fa-IR")}</span></div>
+ <div class="post-body">${esc(p.body)}</div>${img}
+ <div class="post-actions">
+ <button class="action" data-reply="${p.id}">↩ پاسخ ${p.replies||0}</button>
+ <button class="action ${p.reposted?"on":""}" data-repost="${p.id}">⟳ بازنشر ${p.reposts||0}</button>
+ <button class="action ${p.liked?"on":""}" data-like="${p.id}">♥ ${p.likes||0}</button>
+ <button class="action ${p.bookmarked?"on":""}" data-bookmark="${p.id}">▣</button>
+ ${!own?`<button class="action" data-report="${p.id}">⚑</button>`:""}
+ ${own?`<button class="action" data-delete="${p.id}">حذف</button>`:""}
+ </div></div></article>`;
 }
-
-// نمایش توییت
-function postHTML(p) {
-  const own = me && me.id === p.user_id;
-
-  return `
-    <article class="card post">
-      <div class="post-top">
-        <div class="userline">
-          <div class="avatar">${esc(p.name.slice(0, 1))}</div>
-
-          <div>
-            <strong>${esc(p.name)}</strong>
-            <div class="username">@${esc(p.username)}</div>
-          </div>
-        </div>
-
-        <span class="date">
-          ${new Date(p.created_at + "Z").toLocaleString("fa-IR")}
-        </span>
-      </div>
-
-      <div class="post-body">${esc(p.body)}</div>
-
-      <div class="post-actions">
-
-        <button class="action ${p.liked ? "on" : ""}"
-          data-like="${p.id}">
-          ♥ ${p.likes}
-        </button>
-
-        ${me && !own ? `
-          <button class="action" data-follow="${p.user_id}">
-            ${p.following ? "دنبال می‌کنی" : "دنبال کردن"}
-          </button>
-
-          <button class="action report-btn" data-report="${p.id}">
-            ⚑ گزارش
-          </button>
-        ` : ""}
-
-        ${own ? `
-          <button class="action" data-delete="${p.id}">
-            حذف
-          </button>
-        ` : ""}
-
-      </div>
-    </article>
-  `;
+async function loadFeed(){
+  $("feed").classList.remove("hidden");$("profilePanel").classList.add("hidden");$("adminPanel").classList.add("hidden");
+  try{const d=await api(`/api/posts?mode=${feedMode}`);$("feed").innerHTML=d.posts.length?d.posts.map(postHTML).join(""):'<div class="empty card">هنوز توییتی منتشر نشده؛ اولین نفر باش! ✨</div>';}
+  catch{$("feed").innerHTML='<div class="empty card">بارگذاری توییت‌ها ناموفق بود.</div>';}
 }
-
-// بارگذاری فید
-async function loadFeed() {
-  try {
-    const { posts } = await api("/api/posts");
-
-    $("feed").innerHTML = posts.length
-      ? posts.map(postHTML).join("")
-      : '<div class="card empty">هنوز توییتی منتشر نشده؛ اولین نفر باش! ✨</div>';
-
-  } catch {
-    $("feed").innerHTML =
-      '<div class="card empty">بارگذاری نوشته‌ها ناموفق بود.</div>';
-  }
+async function showSearch(q){
+ currentView="search";setNav();$("viewTitle").textContent="جست‌وجو";$("feedTabs").classList.add("hidden");$("composer").classList.add("hidden");$("searchBox").classList.remove("hidden");
+ if(!q)return;try{const d=await api(`/api/search?q=${encodeURIComponent(q)}`);$("feed").innerHTML=(d.posts||[]).map(postHTML).join("")+(d.users||[]).map(u=>`<div class="post card"><div class="avatar">${esc(u.name.slice(0,1))}</div><div><b>${esc(u.name)}</b><div class="username">@${esc(u.username)}</div><button class="action" data-user="${u.id}">نمایش پروفایل</button></div></div>`).join("")||'<div class="empty">نتیجه‌ای پیدا نشد.</div>';}catch(e){$("feed").textContent=e.message;}
 }
-
-// گزارش توییت
-async function reportPost(id) {
-  const choice = prompt(
-    "دلیل گزارش را انتخاب کن:\n\n" +
-    "1 - هرزنامه و تبلیغات\n" +
-    "2 - آزار و اذیت\n" +
-    "3 - نفرت‌پراکنی\n" +
-    "4 - اطلاعات گمراه‌کننده\n" +
-    "5 - سایر موارد"
-  );
-
-  if (choice === null) return;
-
-  const reasons = {
-    "1": "spam",
-    "2": "harassment",
-    "3": "hate",
-    "4": "misinformation",
-    "5": "other"
-  };
-
-  const reason = reasons[choice.trim()];
-
-  if (!reason) {
-    alert("شماره انتخاب‌شده معتبر نیست.");
-    return;
-  }
-
-  const details = prompt("توضیحات تکمیلی (اختیاری):") || "";
-
-  try {
-    const data = await api(`/api/posts/${id}/report`, {
-      method: "POST",
-      body: JSON.stringify({ reason, details })
-    });
-
-    alert(data.message || "گزارش ثبت شد.");
-  } catch (err) {
-    alert(err.message);
-  }
+$("searchBtn").onclick=()=>showSearch($("searchInput").value.trim());
+$("searchInput").addEventListener("keydown",e=>{if(e.key==="Enter")showSearch(e.target.value.trim());});
+$("quickSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){ $("searchInput").value=e.target.value;showSearch(e.target.value.trim());}});
+async function showProfile(id=me?.id){
+ if(!id){showModal("<h2>هنوز هویتی نساختی</h2><p>برای داشتن پروفایل، اولین توییتت رو منتشر کن.</p>");return;}
+ $("feed").classList.add("hidden");$("composer").classList.add("hidden");$("feedTabs").classList.add("hidden");$("searchBox").classList.add("hidden");$("profilePanel").classList.remove("hidden");$("viewTitle").textContent="پروفایل";
+ const d=await api(`/api/users/${id}`);const u=d.user;
+ $("profilePanel").innerHTML=`<div class="profile-hero"><div class="avatar">${esc(u.name.slice(0,1))}</div><h2>${esc(u.name)}</h2><div class="username">@${esc(u.username)}</div><div class="profile-stats"><span><b>${u.following_count}</b> دنبال‌شونده</span><span><b>${u.followers_count}</b> دنبال‌کننده</span><span><b>${u.posts_count}</b> توییت</span></div>${me&&me.id!==u.id?`<button class="primary-btn" data-follow="${u.id}">${u.following?"دنبال می‌کنی":"دنبال کردن"}</button>`:""}</div>${d.posts.map(postHTML).join("")}`;
 }
-
-// عملیات توییت‌ها
-$("feed").addEventListener("click", async e => {
-  const like = e.target.closest("[data-like]");
-  const follow = e.target.closest("[data-follow]");
-  const del = e.target.closest("[data-delete]");
-  const report = e.target.closest("[data-report]");
-
-  try {
-    if (like) {
-      await api(`/api/posts/${like.dataset.like}/like`, {
-        method: "POST"
-      });
-    }
-
-    if (follow) {
-      await api(`/api/users/${follow.dataset.follow}/follow`, {
-        method: "POST"
-      });
-    }
-
-    if (del && confirm("این توییت حذف شود؟")) {
-      await api(`/api/posts/${del.dataset.delete}`, {
-        method: "DELETE"
-      });
-    }
-
-    if (report) {
-      await reportPost(report.dataset.report);
-    }
-
-    if (like || follow || del) {
-      await loadFeed();
-    }
-  } catch (err) {
-    alert(err.message);
-  }
-});
-
-$("refreshBtn").onclick = loadFeed;
-
-// تغییر پوسته
-$("themeBtn").onclick = () => {
-  document.body.classList.toggle("dark");
-
-  localStorage.setItem(
-    "twitora-theme",
-    document.body.classList.contains("dark") ? "dark" : "light"
-  );
-};
-
-if (localStorage.getItem("twitora-theme") === "dark") {
-  document.body.classList.add("dark");
+async function showBookmarks(){const d=await api("/api/bookmarks");$("feed").innerHTML=d.posts.map(postHTML).join("")||'<div class="empty">هنوز نشانکی نداری.</div>';$("viewTitle").textContent="نشانک‌ها";}
+async function showNotifications(){const d=await api("/api/notifications");$("feed").innerHTML=d.items.map(n=>`<div class="post card"><div class="avatar">♧</div><div>${esc(n.text)}<div class="date">${new Date(n.created_at+"Z").toLocaleString("fa-IR")}</div></div></div>`).join("")||'<div class="empty">اعلان تازه‌ای نداری.</div>';$("viewTitle").textContent="اعلان‌ها";}
+function setNav(){document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===currentView));}
+async function navigate(view){currentView=view;setNav();$("composer").classList.toggle("hidden",view!=="home");$("feedTabs").classList.toggle("hidden",view!=="home");$("searchBox").classList.toggle("hidden",view!=="search");
+ if(view==="home"){ $("viewTitle").textContent="خانه";await loadFeed();}
+ else if(view==="profile")await showProfile();
+ else if(view==="bookmarks")await showBookmarks();
+ else if(view==="notifications")await showNotifications();
+ else if(view==="search"){ $("viewTitle").textContent="جست‌وجو";$("feed").innerHTML=""; }
+ else if(view==="messages"){ $("viewTitle").textContent="پیام‌ها";$("feed").innerHTML='<div class="empty">پیام خصوصی در نسخه بعدی اضافه می‌شود.</div>'; }
 }
+document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>navigate(b.dataset.view));
+document.querySelectorAll("[data-feed]").forEach(b=>b.onclick=()=>{feedMode=b.dataset.feed;document.querySelectorAll("[data-feed]").forEach(x=>x.classList.toggle("active",x===b));loadFeed();});
+async function feedAction(e){
+ const b=e.target.closest("[data-like],[data-follow],[data-repost],[data-bookmark],[data-delete],[data-reply],[data-report],[data-user]");if(!b)return;
+ try{
+  if(b.dataset.like)await api(`/api/posts/${b.dataset.like}/like`,{method:"POST"});
+  if(b.dataset.follow)await api(`/api/users/${b.dataset.follow}/follow`,{method:"POST"});
+  if(b.dataset.repost)await api(`/api/posts/${b.dataset.repost}/repost`,{method:"POST"});
+  if(b.dataset.bookmark)await api(`/api/posts/${b.dataset.bookmark}/bookmark`,{method:"POST"});
+  if(b.dataset.delete&&confirm("این توییت حذف شود؟"))await api(`/api/posts/${b.dataset.delete}`,{method:"DELETE"});
+  if(b.dataset.reply){showModal(`<h2>پاسخ به توییت</h2><form id="replyForm"><textarea class="field" name="body" maxlength="280" required placeholder="پاسخت را بنویس"></textarea><button class="primary-btn">ارسال پاسخ</button></form>`);$("replyForm").onsubmit=async ev=>{ev.preventDefault();try{await api(`/api/posts/${b.dataset.reply}/reply`,{method:"POST",body:JSON.stringify({body:new FormData(ev.target).get("body")})});closeModal();loadFeed();}catch(err){alert(err.message);}};}
+  if(b.dataset.report){showModal(`<h2>گزارش توییت</h2><form id="reportForm"><select class="field" name="reason"><option>هرزنامه</option><option>آزار و توهین</option><option>محتوای نامناسب</option><option>اطلاعات نادرست</option><option>سایر</option></select><textarea class="field" name="details" maxlength="500" placeholder="توضیح بیشتر (اختیاری)"></textarea><button class="primary-btn">ارسال گزارش</button></form>`);$("reportForm").onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await api(`/api/posts/${b.dataset.report}/report`,{method:"POST",body:JSON.stringify({reason:f.get("reason"),details:f.get("details")})});closeModal();alert("گزارش ثبت شد.");}catch(err){alert(err.message);}};}
+  if(b.dataset.user)await showProfile(Number(b.dataset.user));
+  if(b.dataset.like||b.dataset.follow||b.dataset.repost||b.dataset.bookmark||b.dataset.delete)await (currentView==="profile"?showProfile():loadFeed());
+ }catch(err){alert(err.message);}
+}
+$("feed").addEventListener("click",feedAction);$("profilePanel").addEventListener("click",feedAction);
+function toggleTheme(){document.body.classList.toggle("dark");localStorage.setItem("twitora-theme",document.body.classList.contains("dark")?"dark":"light");}
+$("themeBtn").onclick=toggleTheme;$("mobileTheme").onclick=toggleTheme;
+if(localStorage.getItem("twitora-theme")==="dark")document.body.classList.add("dark");
+(async()=>{try{me=(await api("/api/me")).user;}catch{}renderAccount();await loadFeed();})();
 
-// ============================
+
 // پنل مدیریت
-// ============================
-
-// استایل پنل
-const adminStyle = document.createElement("style");
-
-adminStyle.textContent = `
-.admin-open-btn {
-  margin: 10px 0;
-  padding: 10px 15px;
-  border: 0;
-  border-radius: 12px;
-  background: #222;
-  color: white;
-  cursor: pointer;
+$("adminOpen").onclick=async()=>{
+ showModal(`<h2>ورود مدیر</h2><form id="adminLoginForm"><input class="field" type="password" name="password" placeholder="رمز مدیریت" required><div class="error" id="adminError"></div><button class="primary-btn">ورود به پنل</button></form>`);
+ $("adminLoginForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/admin/login",{method:"POST",body:JSON.stringify({password:new FormData(e.target).get("password")})});closeModal();await loadAdmin();}catch(err){$("adminError").textContent=err.message;}};
+};
+async function loadAdmin(){
+ $("composer").classList.add("hidden");$("feedTabs").classList.add("hidden");$("searchBox").classList.add("hidden");$("feed").classList.add("hidden");$("profilePanel").classList.add("hidden");$("adminPanel").classList.remove("hidden");$("viewTitle").textContent="پنل مدیریت";
+ try{
+  const d=await api("/api/admin/reports");
+  $("adminPanel").innerHTML=`<div class="profile-hero"><h2>گزارش‌های کاربران</h2><p class="muted">گزارش‌های باز در ابتدا نمایش داده می‌شوند.</p><button class="action" id="adminLogout">خروج از مدیریت</button></div>`+
+  (d.reports.map(r=>`<div class="admin-row"><b>گزارش #${r.id} · ${esc(r.reason)}</b><div class="muted">توییت #${r.post_id} از ${esc(r.name)} (@${esc(r.username)}) · ${esc(r.status)}</div><p>${esc(r.body)}</p><p class="muted">${esc(r.details||"بدون توضیح تکمیلی")}</p>${r.status==="open"?`<button class="action" data-dismiss="${r.id}">رد گزارش</button><button class="action" data-close="${r.id}">بستن گزارش</button><button class="action" data-admin-delete="${r.post_id}">حذف توییت</button>`:""}</div>`).join("")||'<div class="empty">گزارشی ثبت نشده است.</div>');
+  $("adminLogout").onclick=async()=>{await api("/api/admin/logout",{method:"POST"});$("adminPanel").classList.add("hidden");navigate("home");};
+ }catch(err){$("adminPanel").innerHTML=`<div class="empty">${esc(err.message)}</div>`;}
 }
-
-.admin-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 99999;
-  background: rgba(0,0,0,.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
-}
-
-.admin-box {
-  width: 100%;
-  max-width: 650px;
-  max-height: 90vh;
-  overflow-y: auto;
-  background: var(--card, white);
-  color: var(--text, #222);
-  border-radius: 18px;
-  padding: 18px;
-  direction: rtl;
-}
-
-.admin-box input,
-.admin-box select {
-  width: 100%;
-  padding: 12px;
-  margin: 8px 0;
-  border: 1px solid #ccc;
-  border-radius: 10px;
-  box-sizing: border-box;
-}
-
-.admin-box button {
-  padding: 9px 13px;
-  border: 0;
-  border-radius: 9px;
-  cursor: pointer;
-  margin: 4px;
-}
-
-.admin-primary {
-  background: #222;
-  color: white;
-}
-
-.admin-danger {
-  background: #c62828;
-  color: white;
-}
-
-.admin-card {
-  border: 1px solid #ddd;
-  border-radius: 13px;
-  padding: 13px;
-  margin: 12px 0;
-  overflow-wrap: anywhere;
-}
-
-.admin-muted {
-  opacity: .7;
-  font-size: 13px;
-}
-
-.admin-close {
-  float: left;
-}
-
-.admin-badge {
-  display: inline-block;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: #eee;
-  color: #222;
-  font-size: 12px;
-}
-`;
-
-document.head.appendChild(adminStyle);
-
-// دکمه مدیریت
-const adminButton = document.createElement("button");
-
-adminButton.className = "admin-open-btn";
-adminButton.textContent = "⚙️ پنل مدیریت";
-adminButton.hidden = true;
-
-document.body.appendChild(adminButton);
-
-function updateAdminButton() {
-  adminButton.hidden = !isAdmin;
-}
-
-adminButton.onclick = openAdminPanel;
-
-// پنجره مدیریت
-const adminOverlay = document.createElement("div");
-
-adminOverlay.className = "admin-overlay";
-adminOverlay.hidden = true;
-
-document.body.appendChild(adminOverlay);
-
-function closeAdminPanel() {
-  adminOverlay.hidden = true;
-}
-
-async function openAdminPanel() {
-  adminOverlay.hidden = false;
-
-  adminOverlay.innerHTML = `
-    <div class="admin-box">
-      <button class="admin-close" id="adminClose">✕ بستن</button>
-      <h2>پنل مدیریت تویتورا</h2>
-
-      <div id="adminContent">در حال بارگذاری...</div>
-    </div>
-  `;
-
-  $("adminClose").onclick = closeAdminPanel;
-
-  await loadAdminReports();
-}
-
-async function adminLogin() {
-  const password = $("adminPassword").value;
-
-  try {
-    await api("/api/admin/login", {
-      method: "POST",
-      body: JSON.stringify({ password })
-    });
-
-    isAdmin = true;
-    updateAdminButton();
-    await openAdminPanel();
-
-  } catch (err) {
-    $("adminError").textContent = err.message;
-  }
-}
-
-// نمایش گزارش‌ها
-async function loadAdminReports(status = "pending") {
-  const content = $("adminContent");
-
-  if (!content) return;
-
-  content.innerHTML = "در حال دریافت گزارش‌ها...";
-
-  try {
-    const data = await api(
-      `/api/admin/reports?status=${encodeURIComponent(status)}`
-    );
-
-    content.innerHTML = `
-      <div>
-        <h3>گزارش‌ها</h3>
-
-        <p>
-          گزارش‌های در انتظار بررسی:
-          <strong>${data.pending}</strong>
-        </p>
-
-        <select id="reportFilter">
-          <option value="pending" ${status === "pending" ? "selected" : ""}>
-            در انتظار بررسی
-          </option>
-
-          <option value="reviewed" ${status === "reviewed" ? "selected" : ""}>
-            بررسی‌شده
-          </option>
-
-          <option value="dismissed" ${status === "dismissed" ? "selected" : ""}>
-            ردشده
-          </option>
-
-          <option value="all" ${status === "all" ? "selected" : ""}>
-            همه گزارش‌ها
-          </option>
-        </select>
-
-        <button class="admin-primary" id="adminRefresh">
-          بروزرسانی
-        </button>
-
-        <button class="admin-danger" id="adminLogout">
-          خروج مدیر
-        </button>
-      </div>
-
-      <div id="reportList"></div>
-    `;
-
-    $("reportFilter").onchange = e => loadAdminReports(e.target.value);
-
-    $("adminRefresh").onclick = () =>
-      loadAdminReports($("reportFilter").value);
-
-    $("adminLogout").onclick = adminLogout;
-
-    const list = $("reportList");
-
-    if (!data.reports.length) {
-      list.innerHTML = "<p>گزارشی برای نمایش وجود ندارد.</p>";
-      return;
-    }
-
-    const reasonNames = {
-      spam: "هرزنامه و تبلیغات",
-      harassment: "آزار و اذیت",
-      hate: "نفرت‌پراکنی",
-      misinformation: "اطلاعات گمراه‌کننده",
-      other: "سایر موارد"
-    };
-
-    list.innerHTML = data.reports.map(r => `
-      <div class="admin-card">
-        <div>
-          <strong>گزارش شماره ${r.report_id}</strong>
-          <span class="admin-badge">${esc(r.status)}</span>
-        </div>
-
-        <p>
-          <strong>نویسنده توییت:</strong>
-          ${esc(r.author_name)} (@${esc(r.author_username)})
-        </p>
-
-        <p>
-          <strong>گزارش‌دهنده:</strong>
-          ${esc(r.reporter_name)} (@${esc(r.reporter_username)})
-        </p>
-
-        <p>
-          <strong>متن توییت:</strong><br>
-          ${esc(r.post_body)}
-        </p>
-
-        <p>
-          <strong>دلیل:</strong>
-          ${esc(reasonNames[r.reason] || r.reason)}
-        </p>
-
-        <p>
-          <strong>توضیحات:</strong>
-          ${esc(r.details || "بدون توضیحات")}
-        </p>
-
-        <p class="admin-muted">
-          تاریخ گزارش: ${esc(r.reported_at)}
-        </p>
-
-        <button class="admin-primary"
-          data-review="${r.report_id}">
-          بررسی‌شده
-        </button>
-
-        <button class="admin-primary"
-          data-dismiss="${r.report_id}">
-          رد گزارش
-        </button>
-
-        <button class="admin-danger"
-          data-admin-delete="${r.post_id}">
-          حذف توییت
-        </button>
-      </div>
-    `).join("");
-
-    list.onclick = async e => {
-      const review = e.target.closest("[data-review]");
-      const dismiss = e.target.closest("[data-dismiss]");
-      const del = e.target.closest("[data-admin-delete]");
-
-      try {
-        if (review) {
-          await api(`/api/admin/reports/${review.dataset.review}`, {
-            method: "PATCH",
-            body: JSON.stringify({ status: "reviewed" })
-          });
-        }
-
-        if (dismiss) {
-          await api(`/api/admin/reports/${dismiss.dataset.dismiss}`, {
-            method: "PATCH",
-            body: JSON.stringify({ status: "dismissed" })
-          });
-        }
-
-        if (del && confirm("این توییت برای همیشه حذف شود؟")) {
-          await api(`/api/admin/posts/${del.dataset.adminDelete}`, {
-            method: "DELETE"
-          });
-
-          await loadFeed();
-        }
-
-        if (review || dismiss || del) {
-          await loadAdminReports($("reportFilter").value);
-        }
-      } catch (err) {
-        alert(err.message);
-      }
-    };
-
-  } catch (err) {
-    if (err.message.includes("وارد پنل")) {
-      isAdmin = false;
-      updateAdminButton();
-      showAdminLogin();
-      return;
-    }
-
-    content.textContent = err.message;
-  }
-}
-
-// خروج مدیر
-async function adminLogout() {
-  try {
-    await api("/api/admin/logout", { method: "POST" });
-
-    isAdmin = false;
-    updateAdminButton();
-    closeAdminPanel();
-
-    alert("از پنل مدیریت خارج شدی.");
-  } catch (err) {
-    alert(err.message);
-  }
-}
-
-// فرم ورود مدیریت
-function showAdminLogin() {
-  adminOverlay.hidden = false;
-
-  adminOverlay.innerHTML = `
-    <div class="admin-box">
-      <button class="admin-close" id="adminClose">✕ بستن</button>
-
-      <h2>ورود مدیر تویتورا</h2>
-
-      <input
-        id="adminPassword"
-        type="password"
-        placeholder="رمز مدیریت"
-        autocomplete="current-password"
-      >
-
-      <button class="admin-primary" id="adminLoginBtn">
-        ورود به پنل
-      </button>
-
-      <p id="adminError" style="color:#d32f2f"></p>
-    </div>
-  `;
-
-  $("adminClose").onclick = closeAdminPanel;
-  $("adminLoginBtn").onclick = adminLogin;
-
-  $("adminPassword").addEventListener("keydown", e => {
-    if (e.key === "Enter") adminLogin();
-  });
-}
-
-// بررسی وضعیت ورود مدیر پس از بارگذاری
-async function checkAdmin() {
-  try {
-    const data = await api("/api/admin/me");
-    isAdmin = data.isAdmin === true;
-  } catch {
-    isAdmin = false;
-  }
-
-  updateAdminButton();
-}
-
-// راه‌اندازی
-(async () => {
-  try {
-    me = (await api("/api/me")).user;
-  } catch {
-    me = null;
-  }
-
-  renderAuth();
-  await checkAdmin();
-  await loadFeed();
-})();
+$("adminPanel").addEventListener("click",async e=>{
+ const b=e.target.closest("[data-dismiss],[data-close],[data-admin-delete]");if(!b)return;
+ try{
+  if(b.dataset.dismiss)await api(`/api/admin/reports/${b.dataset.dismiss}`,{method:"PATCH",body:JSON.stringify({status:"dismissed"})});
+  if(b.dataset.close)await api(`/api/admin/reports/${b.dataset.close}`,{method:"PATCH",body:JSON.stringify({status:"closed"})});
+  if(b.dataset.adminDelete&&confirm("توییت گزارش‌شده حذف شود؟"))await api(`/api/admin/posts/${b.dataset.adminDelete}`,{method:"DELETE"});
+  await loadAdmin();
+ }catch(err){alert(err.message);}
+});
